@@ -18,7 +18,9 @@ public class MainActivity extends Activity implements LocationListener {
     static final int MINT = 0xff49f4ce, INK = 0xff08111e, GRAY = 0xffaac0d4;
     LocationManager gps;
     Button action, unit;
-    TextView status;
+    TextView status, peakValue;
+    float peak = -1;
+    boolean newTrip;
     Dial dial;
     boolean active, metric, visible, requesting, listening;
     float speed = -1;
@@ -32,6 +34,8 @@ public class MainActivity extends Activity implements LocationListener {
         gps = getSystemService(LocationManager.class);
         metric = getPreferences(0).getBoolean("metric", false);
         if (state != null) {
+            peak = state.getFloat("peak", -1);
+            newTrip = state.getBoolean("newTrip");
             active = state.getBoolean("active");
             requesting = state.getBoolean("requesting");
             speed = state.getFloat("speed", -1);
@@ -63,16 +67,28 @@ public class MainActivity extends Activity implements LocationListener {
         status = new TextView(this);
         status.setGravity(Gravity.CENTER);
         status.setTextColor(GRAY);
-        controls.addView(status, -1, dp(44));
+        controls.addView(status, -1, dp(wide ? 34 : 44));
         unit = new Button(this);
         action = new Button(this);
         for (Button b : new Button[]{unit, action}) {
             b.setAllCaps(false);
             b.setTypeface(Typeface.DEFAULT_BOLD);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(54));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(wide ? 48 : 54));
             lp.topMargin = dp(8);
             controls.addView(b, lp);
         }
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label = new TextView(this);
+        label.setText("Top speed this trip");
+        label.setTextColor(GRAY);
+        peakValue = new TextView(this);
+        peakValue.setTextColor(MINT);
+        peakValue.setTypeface(Typeface.DEFAULT_BOLD);
+        peakValue.setTextSize(17);
+        footer.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+        footer.addView(peakValue);
+        controls.addView(footer, -1, dp(wide ? 40 : 48));
         unit.setOnClickListener(v -> {
             metric = !metric;
             getPreferences(0).edit().putBoolean("metric", metric).apply();
@@ -80,6 +96,7 @@ public class MainActivity extends Activity implements LocationListener {
         });
         action.setOnClickListener(v -> {
             if (active) { stop("Stopped"); return; }
+            newTrip = true;
             active = true;
             if (precise()) begin();
             else {
@@ -123,6 +140,8 @@ public class MainActivity extends Activity implements LocationListener {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putFloat("peak", peak);
+        out.putBoolean("newTrip", newTrip);
         out.putBoolean("active", active);
         out.putBoolean("requesting", requesting);
         out.putFloat("speed", speed);
@@ -141,6 +160,11 @@ public class MainActivity extends Activity implements LocationListener {
                 return;
             }
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this);
+            if (newTrip) {
+                peak = -1;
+                fixTime = 0;
+                newTrip = false;
+            }
             listening = true;
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             long remaining = 5000 - (SystemClock.elapsedRealtime() - fixTime);
@@ -182,6 +206,7 @@ public class MainActivity extends Activity implements LocationListener {
         dial.postDelayed(stale, 5000 - age);
         if (!l.hasSpeed()) { clearSpeed("Waiting for GPS speed"); return; }
         speed = l.getSpeed();
+        peak = Math.max(peak, speed);
         status.setText("GPS connected");
         render();
     }
@@ -191,6 +216,8 @@ public class MainActivity extends Activity implements LocationListener {
     @Override public void onStatusChanged(String p, int s, Bundle b) {}
 
     void render() {
+        peakValue.setText(peak < 0 ? "—" : Math.round(peak * (metric ? 3.6f : 2.2369363f))
+                + (metric ? " km/h" : " MPH"));
         action.setText(active ? "Stop" : "Start Speedometer");
         action.setTextColor(INK);
         unit.setText(metric ? "Switch to MPH" : "Switch to km/h");
