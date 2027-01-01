@@ -19,7 +19,7 @@ Open the downloaded APK and tap **Install**.
 
 GPS pauses when you leave the app. Your location stays on your phone.
 
-## Build your own APK
+## Build your own APK if that mkes you feel like a hacker...or something..
 
 Open [Build GPS APK](https://github.com/ceaserone/SynAck-SimpleDroidGPS/actions/workflows/apk.yml), choose **Run workflow** on `main`, then open the successful run. Under **Artifacts**, download **SynAck-GPS** and unzip it.
 
